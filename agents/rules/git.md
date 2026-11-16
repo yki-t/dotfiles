@@ -16,7 +16,7 @@
 ### Prohibited
 - "Co-Authored-By: Claude" signature
 - `#` prefix on commit hashes
-- Task ID references (e.g. `(UZU-XXXX)`, `Closes #123`)
+- Task ID references (e.g. `(UZU-XXXX)`). A GitHub issue number (`#123`) is not a task ID.
 
 ## Pull Request
 
@@ -33,6 +33,8 @@ Sections, in this order:
 - Test Plan (checkboxes `- [ ]`; check only what was confirmed)
 - Related Commits (commit title and hash)
 
+If the PR completes a GitHub issue, write `Closes #<issue number>` on the last line of the description. Write it also when recent PRs do not have it.
+
 ### Content
 - Plain past tense, objective and neutral (noun phrases acceptable)
 - Write what is not recoverable from the diff: intent, constraints, rejected alternatives
@@ -42,5 +44,5 @@ Sections, in this order:
 ### Prohibited
 - Deployment Instructions
 - Bold emphasis with `**`
-- Task ID references (e.g. `(UZU-XXXX)`, `Closes #123`)
+- Task ID references (e.g. `(UZU-XXXX)`). A GitHub issue number (`#123`) is not a task ID.
 - "Generated with Claude Code" signature

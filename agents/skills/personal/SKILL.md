@@ -50,6 +50,7 @@ rg -li "キーワード" /home/yuki/di/ext/Archive/google-drive
 - 人名・案件名は表記ゆれ (漢字/かな/ローマ字、敬称) を考慮して複数パターン試す
 - ヒットが多い場合は `rg -c` で件数を見てから絞り込む
 - 添付ファイルは Markdown 内の `- file: [...](data/...)` リンクから辿る
+- `slack/` と `email/` の `data/` は、`.rgignore` で md、txt、csv、json 以外を検索対象から除いてある。html、ics など text 形式の添付の中身を検索するときは `rg --no-ignore` を付ける
 - docx/xlsx などバイナリの中身が必要な場合は python (zipfile + XML) 等で抽出する
 
 ## 出力
