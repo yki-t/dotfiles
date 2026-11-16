@@ -288,7 +288,7 @@ rand() {
   fi
 
   local count=${1:-128}
-  randstr="$(cat /dev/urandom | LC_CTYPE=C tr -dc $range | head -c $count | sed -e's|[\r\n]||g')"
+  randstr="$(cat /dev/urandom | LC_ALL=C tr -dc $range | head -c $count | sed -e's|[\r\n]||g')"
   if [[ $to_clipboard -eq 1 ]]; then
     print "$randstr" | $CMD_COPY
   else
