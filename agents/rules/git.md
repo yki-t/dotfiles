@@ -36,7 +36,7 @@ Sections, in this order:
 If the PR completes a GitHub issue, write `Closes #<issue number>` on the last line of the description. Write it also when recent PRs do not have it.
 
 ### Content
-- Plain past tense, objective and neutral (noun phrases acceptable)
+- Past tense, objective and neutral (noun phrases acceptable in list items)
 - Write what is not recoverable from the diff: intent, constraints, rejected alternatives
 - Describe only the final state; no work history (previous attempts, review-fix iterations)
 - State unverified items explicitly; do not pad the description to mask uncertainty
@@ -46,3 +46,8 @@ If the PR completes a GitHub issue, write `Closes #<issue number>` on the last l
 - Bold emphasis with `**`
 - Task ID references (e.g. `(UZU-XXXX)`). A GitHub issue number (`#123`) is not a task ID.
 - "Generated with Claude Code" signature
+
+## Language
+
+Write issue bodies, PR descriptions, and comments on issues and PRs in 敬体.
+Commit messages, issue titles, and PR titles are not in scope.
