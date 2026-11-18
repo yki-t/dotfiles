@@ -104,6 +104,7 @@
   "promptSuggestionEnabled": false,
   "awaySummaryEnabled": false,
   "tui": "fullscreen",
+  "viewMode": "focus",
   "skipDangerousModePermissionPrompt": true,
   "editorMode": "vim",
   "verbose": false,
