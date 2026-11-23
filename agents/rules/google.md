@@ -1,7 +1,7 @@
 # Google services
 
 Use the rclone remote `google-drive` for all access to Google services.
-Do not start a new OAuth flow. Do not use `gcloud` or MCP for this access.
+Do not start a new OAuth flow. Do not use `gcloud` or MCP for this access without user instructions.
 
 ## Credentials
 
