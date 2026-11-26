@@ -14,7 +14,7 @@ Choose one session name that is unique to this conversation (`^[A-Za-z0-9_-]+$`)
 
 ## Start
 
-Run this before the first agent-browser command. Run every `start.sh` and `stop.sh` with a Bash timeout of 420 seconds: they can wait up to 200 s for the lock of another run.
+Run this before the first agent-browser command. Run every `start.sh`, `stop.sh` and `sync-profile.sh` with a Bash timeout of 600 seconds: they can wait up to 200 s for the lock of another run.
 
 ```bash
 bash ~/.claude/skills/agent-browser/start.sh --session <name>
