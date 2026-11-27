@@ -210,7 +210,7 @@ export XMODIFIERS='@im=fcitx'
 
 # Alacritty IME workaround: force XWayland to use XIM frontend
 # KWin bug (KDE Bug 493098) prevents text-input-v3 IME in non-Qt Wayland apps
-alias alacritty='env WAYLAND_DISPLAY= alacritty'
+alias alacritty='env WAYLAND_DISPLAY= alacritty -q'
 
 # Docker settings
 export COMPOSE_DOCKER_CLI_BUILD=1

@@ -29,6 +29,9 @@ yellow = "#ea881f"
 background = "#000000"
 foreground = "#eeeeee"
 
+[debug]
+log_level = "Error"
+
 [font]
 size = 13.0
 
