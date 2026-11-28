@@ -24,4 +24,6 @@
 
 [filter "codex-config"]
 	clean = ~/agent/scripts/codex-config-clean
+	# A required filter without smudge makes checkout fail (clone, worktree add).
+	smudge = cat
 	required = true
