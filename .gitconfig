@@ -23,5 +23,5 @@
 		git checkout \"$current\"; }; f"
 
 [filter "codex-config"]
-	clean = ~/dotfiles/scripts/codex-config-clean
+	clean = ~/agent/scripts/codex-config-clean
 	required = true

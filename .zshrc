@@ -813,9 +813,9 @@ branch() {
 # Swarm mode - autonomous multi-agent workflow
 swarm() {
   command claude --dangerously-skip-permissions \
-    --append-system-prompt "$(cat ~/dotfiles/agents/llms/claude/swarm/prompt.txt)" \
+    --append-system-prompt "$(cat ~/agent/llms/claude/swarm/prompt.txt)" \
     --setting-sources "user" \
-    --settings ~/dotfiles/agents/llms/claude/swarm/settings.json \
+    --settings ~/agent/llms/claude/swarm/settings.json \
     "$@"
 }
 
