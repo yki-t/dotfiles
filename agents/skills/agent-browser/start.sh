@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Usage: start.sh --session <name> [--headed]
-# Start the Vivaldi instance of an agent-browser session (headless by default) and wait until CDP is ready.
-# The session gets the primary instance when no other session uses it, else a clone of the primary.
-# A running instance in the requested mode is kept. An instance in the other mode is stopped first.
+# Start the Vivaldi instance that all agent-browser sessions share (headless by default), wait until CDP is
+# ready, and add the claim of the session. A new profile directory is made when there is none.
+# A running instance in the requested mode is kept. An instance in the other mode is stopped first, but only
+# when no other session has a claim.
 # The last line on stdout is CDP_PORT=<port>. Other messages go to stderr.
-# DRY_RUN=1 prints the Vivaldi command and changes nothing. It takes no lock and deletes no orphan clones,
-# so its choice of instance and port can differ from a real run.
+# DRY_RUN=1 prints the Vivaldi command and changes nothing. It takes no lock.
 set -euo pipefail
 
 SCRIPT_DIR="$(dirname "$(realpath "${BASH_SOURCE[0]}")")"
@@ -166,79 +166,28 @@ port_owned_by_copy() {
   fi
 }
 
-# Usage: free_clone_port. Prints the first port from PRIMARY_PORT + 1 that no clone has reserved
-# and that has no listener. agent-browser probes 9229 for auto-connect.
-free_clone_port() {
-  local p d used
-  for (( p = PRIMARY_PORT + 1; p < PRIMARY_PORT + 100; p++ )); do
-    [[ "$p" -eq 9229 ]] && continue
-    used=0
-    for d in "$BASE/$CLONE_PREFIX"*; do
-      [[ "$(cat -- "$d/port" 2>/dev/null)" == "$p" ]] && used=1
-    done
-    [[ "$used" -eq 0 ]] || continue
-    [[ -z "$(ss -ltnH "sport = :$p" 2>/dev/null)" ]] || continue
-    printf '%s\n' "$p"
-    return 0
-  done
-  echo "error: no free port from $((PRIMARY_PORT + 1)) to $((PRIMARY_PORT + 99))" >&2
-  return 1
-}
+DIR="$PRIMARY_DIR"
+PORT="$PRIMARY_PORT"
 
 if [[ "$DRY" -eq 0 ]]; then
   take_lock
-  delete_orphan_clones
+  if ! copy_pid "$DIR"; then rm -f -- "$CLAIM_DIR"/* "$TABS_DIR"/*; fi
 fi
 
-# After delete_orphan_clones, a clone directory exists only while its Vivaldi runs.
-NEW_CLONE=0
-CLONE="$(clone_dir "$SESSION")"
-if [[ -d "$CLONE" ]] && copy_pid "$CLONE"; then
-  DIR="$CLONE"
-  PORT="$(cat -- "$CLONE/port")"
-elif ! copy_pid "$PRIMARY_DIR" || [[ "$(claim_of "$PRIMARY_DIR")" == "$SESSION" ]]; then
-  DIR="$PRIMARY_DIR"
-  PORT="$PRIMARY_PORT"
-  if [[ "$DRY" -eq 0 ]]; then printf '%s\n' "$SESSION" >"$PRIMARY_DIR/claim"; fi
-else
-  if [[ ! -e "$SYNC_MARKER" ]]; then
-    echo "error: the primary copy in $PRIMARY_DIR is missing or incomplete. Run: bash $SCRIPT_DIR/sync-profile.sh" >&2
+if copy_pid "$DIR" && [[ "$COPY_HEADLESS" -ne "$HEADLESS" ]]; then
+  others="$(other_claims "$SESSION")"
+  if [[ -n "$others" ]]; then
+    echo "error: Vivaldi runs in the other mode, and a mode change restarts it. Other sessions use it: ${others//$'\n'/, }." \
+      "Stop them with stop.sh --session <name>, or run: bash $SCRIPT_DIR/stop.sh --all" >&2
     exit 1
   fi
-  DIR="$CLONE"
-  PORT="$(free_clone_port)"
-  NEW_CLONE=1
-  if [[ "$DRY" -eq 0 ]]; then
-    echo "the primary instance is in use by session '$(claim_of "$PRIMARY_DIR")'; making clone $CLONE" >&2
-    # cp -a into an existing directory makes a nested copy.
-    if [[ -e "$CLONE" ]]; then
-      echo "error: $CLONE exists but its Vivaldi does not run, and it cannot be deleted" >&2
-      exit 1
-    fi
-    # The primary runs, so a file can vanish between the directory read and its copy. Then cp fails.
-    # A new try reads the directory again. rsync accepts vanished files but does not make reflinks.
-    COPIED=0
-    for _ in 1 2 3; do
-      if cp -a --reflink=auto -- "$PRIMARY_DIR" "$CLONE"; then COPIED=1; break; fi
-      delete_clone "$CLONE" || exit 1
-    done
-    if [[ "$COPIED" -eq 0 ]]; then
-      echo "error: cannot copy $PRIMARY_DIR to $CLONE" >&2
-      exit 1
-    fi
-    # The Singleton* files name the process of the primary, and a clone must not use them.
-    rm -f -- "$CLONE"/Singleton* "$CLONE/start.log" "$CLONE/DevToolsActivePort" "$CLONE/sync-complete" \
-      "$CLONE/probe-targets" "$CLONE/ready"
-    # The tabs of the primary must not open again in the clone.
-    rm -rf -- "$CLONE/Default/Sessions" "$CLONE/Default/Sessions_Encrypted"
-    printf '%s\n' "$PORT" >"$CLONE/port"
-    printf '%s\n' "$SESSION" >"$CLONE/claim"
-  fi
 fi
 
-if [[ "$DIR" != "$PRIMARY_DIR" && "$HEADLESS" -eq 0 ]]; then
-  echo "note: $DIR is a clone. A login made there is lost when the instance stops." \
-    "Make logins that must last in the primary instance." >&2
+if [[ "$DRY" -eq 0 ]]; then
+  # Chromium makes a profile directory with mode 700.
+  mkdir -p "$DIR" "$CLAIM_DIR"
+  chmod 700 "$DIR"
+  touch "$CLAIM_DIR/$SESSION"
 fi
 
 if [[ "$DRY" -eq 0 ]] && copy_pid "$DIR" && [[ "$COPY_HEADLESS" -eq "$HEADLESS" ]]; then
@@ -282,7 +231,7 @@ export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
 
 MODE_ARGS=()
 if [[ "$HEADLESS" -eq 1 ]]; then MODE_ARGS=(--headless=new --window-size=1280,2400); fi
-# --disable-sync: the daily profile has Vivaldi Sync. Changes in the copy must not go to the sync account.
+# --disable-sync: agent actions in this profile must not go to a Vivaldi Sync account.
 # about:blank: Vivaldi can start with only a page that has no URL. agent-browser ignores such a page and
 # makes a new tab, which then stays blank (the same problem as "tab new"). A start URL gives a usable page.
 CMD=(/usr/bin/vivaldi
@@ -300,28 +249,15 @@ if [[ "$DRY" -eq 1 ]]; then
   exit 0
 fi
 
-# Usage: fail <message>. A new clone that cannot start is deleted, so that the next run makes a new one.
-fail() {
-  echo "$1" >&2
-  if [[ "$NEW_CLONE" -eq 1 ]]; then delete_clone "$DIR" || true; fi
-  exit 1
-}
-
-if [[ "$DIR" == "$PRIMARY_DIR" && ! -e "$SYNC_MARKER" ]]; then
-  echo "error: the profile copy in $DIR is missing or incomplete. Run: bash $SCRIPT_DIR/sync-profile.sh" >&2
-  exit 1
-fi
-
-stop_copy "$DIR" || { echo "Stop it by hand, then run start.sh again." >&2; exit 1; }
+stop_copy || { echo "Stop it by hand, then run start.sh again." >&2; exit 1; }
 rm -f -- "$DIR/ready"
 
 if curl -s --max-time 2 "http://127.0.0.1:$PORT/json/version" >/dev/null; then
-  fail "error: another program answers on port $PORT"
+  echo "error: another program answers on port $PORT" >&2
+  exit 1
 fi
 
-mkdir -p "$DIR"
-chmod 700 "$DIR"
-# A lock left by a copy that did not exit cleanly (reboot, OOM, SIGKILL) can name a PID that now belongs
+# A lock left by a Vivaldi that did not exit cleanly (reboot, OOM, SIGKILL) can name a PID that now belongs
 # to another process, for example the daily Vivaldi. Chromium can kill the process that the lock names.
 rm -f "$DIR"/SingletonLock "$DIR"/SingletonSocket "$DIR"/SingletonCookie
 # setsid -f forks, so the browser is not a child of this script. A kill of the script process tree
@@ -333,7 +269,6 @@ for _ in $(seq 30); do
   copy_pid "$DIR" && break
   sleep 0.5
 done
-# No delete_clone here: Vivaldi can still start in the directory.
 if ! copy_pid "$DIR"; then
   echo "error: the Vivaldi instance did not start in 15 s. Log: $DIR/start.log" >&2
   echo "If Vivaldi starts later, stop it with: $STOP_CMD" >&2
@@ -342,8 +277,9 @@ fi
 if ! finish_ready; then
   # This run started the instance, so stop it. An instance without CDP makes the next start.sh keep it and fail again.
   echo "Stopping the instance that this run started (PID $COPY_PID)" >&2
-  stop_copy "$DIR" || { echo "Stop it by hand: $STOP_CMD" >&2; exit 1; }
-  fail "error: start failed"
+  stop_copy || { echo "Stop it by hand: $STOP_CMD" >&2; exit 1; }
+  echo "error: start failed" >&2
+  exit 1
 fi
 echo "started: PID $COPY_PID, dir $DIR" >&2
 echo "CDP_PORT=$PORT"
