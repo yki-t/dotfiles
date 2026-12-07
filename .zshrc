@@ -707,35 +707,10 @@ dl() {
 # AI utilities
 # ==============================================================================
 
-# Anthropic API
+# Claude Code (subscription)
 ask() {
-  local api_key="${ANTHROPIC_API_KEY}"
-  local model="${ANTHROPIC_DEFAULT_MODEL:-claude-sonnet-4-6}"
-  local tempfile error
-  require jq || return
-
-  if [[ -z "$api_key" ]]; then
-    echo "Error: ANTHROPIC_API_KEY is not set." >&2
-    return 1
-  fi
-
-  tempfile="$(mktemp /tmp/ai-msg.XXXXXX)"
-  /bin/cat \
-    | jq -Rs --arg model "$model" \
-        '{model: $model, max_tokens: 4096, messages: [{role: "user", content: .}]}' \
-    | curl -s https://api.anthropic.com/v1/messages \
-        -H "Content-Type: application/json" \
-        -H "x-api-key: $api_key" \
-        -H "anthropic-version: 2023-06-01" \
-        -d @- \
-        > "$tempfile"
-
-  error="$(/bin/cat "$tempfile" | jq -r '.error.message')"
-  if [[ "$error" != 'null' ]]; then
-    echo "Error: $error" >&2
-    return 1
-  fi
-  /bin/cat "$tempfile" | jq -r '.content[0].text'
+  require claude || return
+  command claude -p --model sonnet --tools "" --no-session-persistence
 }
 
 # AI-powered git commit
