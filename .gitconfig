@@ -9,7 +9,12 @@
 [push]
 	default = current
 [alias]
-	sweep = "!git branch --format='%(refname:short)' | fzf -m | xargs -r git branch -D"
+	sweep = "!f() { \
+		git branch --format='%(refname:short)' | fzf -m | while read -r branch; do \
+			worktree=$(git branch --list --format='%(worktreepath)' \"$branch\"); \
+			if [ -n \"$worktree\" ]; then git worktree remove --force \"$worktree\" || continue; fi; \
+			git branch -D \"$branch\"; \
+		done; }; f"
 	pull-all = "!f() { \
 		current=$(git branch --show-current); \
 		git fetch --all --prune; \
